@@ -24,6 +24,11 @@
  "menu": "Goodness of fit",
  "keywords": ["gof", "fov", "fraction of variance explained", "test set", "held-out promoters"]
 },
+{"file": "expression.html",
+ "title": "Predicted expression",
+ "menu": "Predicted expression",
+ "keywords": ["predict-expression", "cap", "saturation", "saturating curve", "new promoters", "held-out promoters", "fold projects"]
+},
 {"file": "export.html",
  "title": "Exporting results",
  "menu": "Results",

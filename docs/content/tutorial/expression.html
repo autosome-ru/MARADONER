@@ -1,0 +1,77 @@
+<h2 id="expression">Predicting expression</h2>
+
+<p>The <code>predict-expression</code> command writes the expression that the model predicts for a set of promoters. It runs after <code>predict</code>:</p>
+
+<pre class="prettyprint">
+> maradoner predict-expression MyProject predicted.tsv
+</pre>
+
+<p>The table has promoters in rows and samples in columns. A prediction is $μ_s + B M X + B U$: the mean of a sample, the mean activities and the deviations from them, the latter two times the loadings. The promoter mean $μ_p$ is left out, as a new promoter has none. Hence the predictions for training promoters explain less than the last column of <code>gof</code>.</p>
+
+<table class="table">
+  <thead>
+    <tr>
+      <th scope="col">Name</th>
+      <th scope="col">Description</th>
+      <th scope="col">Default value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>--promoters &lt;str&gt;</code></td>
+      <td>Promoters of the project to predict: <code>test</code>, <code>train</code> or <code>all</code></td>
+      <td><code>test</code> if the fit held out promoters, <code>all</code> if not</td>
+    </tr>
+    <tr>
+      <td><code>--loadings &lt;file&gt;</code></td>
+      <td>A tsv table of loadings of other promoters, with promoters in rows and the motifs of the project in columns</td>
+      <td>Disabled</td>
+    </tr>
+    <tr>
+      <td><code>--cap</code></td>
+      <td>Puts the predictions through the curves described below</td>
+      <td>Disabled</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The values of a table for <code>--loadings</code> must be on the scale of the project. The transforms estimated by <code>fit</code> (<code>drist</code> and <code>dristun</code>) are applied to it, and the transforms of <code>create</code> are not: <code>none</code> needs nothing, and the table for any other one has to be transformed beforehand. Fits with <code>--clustering</code> are not supported.</p>
+
+<h2 id="cap">Saturating curve</h2>
+
+<p>The model is linear in the loadings, and a promoter with many sites gets a prediction proportional to their number. Measured expression does not follow it that far. In a reporter assay of 3' UTR sequences, a second library of designed sequences reached further than the first one the model was fitted to. The tenth of its tiles with the lowest prediction was predicted at 1.95 and measured at 2.14, and the highest tenth was predicted at 2.94 and measured at 2.87.</p>
+
+<p>The <code>cap</code> command fits one curve per sample on top of the predictions. Let $p$ be the prediction in a sample and $m$ its mean over the training promoters. The curve is
+$$y = c + r \tanh(s (p - m) / r),$$
+with 3 parameters per sample: the level $c$, the slope $s$ and the ceiling $r$. Near $m$ it is a straight line. Past the bend, at a distance of about $r / s$ from $m$, it flattens and never leaves $c ± r$.</p>
+
+<pre class="prettyprint">
+> maradoner cap MyProject
+> maradoner predict-expression MyProject predicted.tsv --cap
+</pre>
+
+<p>Motif activities and the tests built on them stay as they are. The curves change the predictions only. A new <code>fit</code> or <code>predict</code> of the project removes them.</p>
+
+<h3 id="folds">Fold projects</h3>
+
+<p>The command above fits the curves on predictions for the promoters the model was fitted to, and these are optimistic. For the curves to see promoters new to the model, the training promoters are split into parts, and each part is held out in a separate project:</p>
+
+<pre class="prettyprint">
+> maradoner create MyProject_f1 expression.tsv loadings.tsv --sample-groups groups.json
+> maradoner fit MyProject_f1 --test-promoters-filename fold1.txt
+> maradoner predict MyProject_f1
+</pre>
+
+<p>A fold project has to be made and fitted with the options of the main one. Its list holds one part of the training promoters and the promoters held out from the main project. The fold projects are then passed to <code>cap</code>:</p>
+
+<pre class="prettyprint">
+> maradoner cap MyProject --folds MyProject_f1 --folds MyProject_f2 --folds MyProject_f3
+</pre>
+
+<p>Each fold project gives predictions for the promoters it held out. The promoters held out from the main project take no part in the curves.</p>
+
+<p>On the assay above the curves were fit on 5 fold projects of the first library alone. Mean correlation per sample rose from 0.6665 to 0.6815 on the second library and from 0.6122 to 0.6139 on held-out tiles of the first. Curves fit without fold projects gave 0.6802 and 0.6137, and correlation across samples within a tile fell on the held-out tiles (0.4312 to 0.4291, against a rise to 0.4325 with fold projects).</p>
+
+<div class="alert alert-info" role="alert">
+The curve corrects predictions and says nothing about the cause of the overshoot. On data of the <code>generate</code> command, where the linear model holds, it brought nothing: the correlation with the expression of held-out promoters went from 0.8142 to 0.8135.
+</div>
